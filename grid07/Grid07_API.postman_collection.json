@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "Grid07 API",
+    "description": "Spring Boot microservice — posts, comments, likes, bot guardrails",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "post_id",  "value": "1" },
+    { "key": "user_id",  "value": "1" },
+    { "key": "bot_id",   "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"premium\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Bot",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/bots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"BotAlpha\",\n  \"personaDescription\": \"A helpful AI assistant bot\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Phase 1 — Core API",
+      "item": [
+        {
+          "name": "Create Post (human)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{user_id}},\n  \"authorType\": \"USER\",\n  \"content\": \"Hello world, this is my first post!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Post (with virality score)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/posts/{{post_id}}"
+          }
+        },
+        {
+          "name": "Like Post (human)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts/{{post_id}}/like",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{user_id}}\n}"
+            }
+          }
+        },
+        {
+          "name": "Add Human Comment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts/{{post_id}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{user_id}},\n  \"authorType\": \"USER\",\n  \"content\": \"Great post!\",\n  \"depthLevel\": 1\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Phase 2 — Redis Guardrails",
+      "item": [
+        {
+          "name": "Add Bot Comment (allowed)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts/{{post_id}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{bot_id}},\n  \"authorType\": \"BOT\",\n  \"content\": \"Interesting perspective!\",\n  \"depthLevel\": 1,\n  \"humanOwnerId\": {{user_id}}\n}"
+            }
+          }
+        },
+        {
+          "name": "Add Bot Comment (cooldown test — run immediately after above)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts/{{post_id}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{bot_id}},\n  \"authorType\": \"BOT\",\n  \"content\": \"Second message in cooldown window!\",\n  \"depthLevel\": 1,\n  \"humanOwnerId\": {{user_id}}\n}"
+            },
+            "description": "Expected: 429 Too Many Requests (cooldown active)"
+          }
+        },
+        {
+          "name": "Add Bot Comment (vertical cap — depth > 20)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/posts/{{post_id}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": {{bot_id}},\n  \"authorType\": \"BOT\",\n  \"content\": \"Deep thread reply\",\n  \"depthLevel\": 21,\n  \"humanOwnerId\": {{user_id}}\n}",
+              "description": "Expected: 429 Too Many Requests (depth exceeded)"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
